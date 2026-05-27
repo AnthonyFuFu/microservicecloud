@@ -21,6 +21,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # ===== RabbitMQ =====
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"         # AMQP 通訊埠
+      - "15672:15672"       # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
   # ===== Eureka 7001 =====
   eureka7001:
     build: ./microservicecloud-eureka
@@ -105,11 +126,14 @@ services:
         condition: service_healthy
       zipkin:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
       - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/microservice_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Taipei&allowPublicKeyRetrieval=true
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+      - SPRING_RABBITMQ_HOST=rabbitmq
     networks:
       - microservice-net
 
@@ -124,10 +148,13 @@ services:
         condition: service_healthy
       zipkin:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
       - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
       - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+      - SPRING_RABBITMQ_HOST=rabbitmq
     networks:
       - microservice-net
 
@@ -191,3 +218,5 @@ volumes:
   mysql-data:
   prometheus-data:
   grafana-data:
+  rabbitmq-data:
+

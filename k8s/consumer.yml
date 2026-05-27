@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consumer
+  namespace: microservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: consumer
+  template:
+    metadata:
+      labels:
+        app: consumer
+    spec:
+      containers:
+        - name: consumer
+          image: microservicecloud-consumer:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 9001
+          envFrom:
+            - configMapRef:
+                name: microservice-config
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 9001
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: consumer
+  namespace: microservice
+spec:
+  selector:
+    app: consumer
+  ports:
+    - port: 9001
+      targetPort: 9001
+  type: ClusterIP

@@ -1,12 +1,13 @@
 package com.anthonyfu.provider.service;
 
-import com.anthonyfu.entity.Member;
-import com.anthonyfu.provider.repository.MemberRepository;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
+import com.anthonyfu.entity.Member;
+import com.anthonyfu.entity.event.MemberCreatedEvent;
+import com.anthonyfu.provider.repository.MemberRepository;
 
 @Service
 public class MemberService {
@@ -14,10 +15,13 @@ public class MemberService {
     @Autowired
     private MemberRepository memberRepository;
 
+    @Autowired
+    private MemberEventPublisher eventPublisher;    // 注入事件發布器
+    
     public Member findById(Long memberId) {
         return memberRepository.findById(memberId).orElse(null);
     }
-
+    
     public List<Member> findAll() {
         return memberRepository.findAll();
     }
@@ -29,4 +33,20 @@ public class MemberService {
     public List<Member> findByName(String memberName) {
         return memberRepository.findByMemberName(memberName);
     }
+
+    public Member add(Member member) {
+        Member saved = memberRepository.save(member);
+
+        // ✨ 新增成功後，發送事件到 RabbitMQ
+        MemberCreatedEvent event = new MemberCreatedEvent(
+                saved.getMemberId(),
+                saved.getMemberName(),
+                saved.getEmail(),
+                saved.getDbSource()
+        );
+        eventPublisher.publishMemberCreated(event);
+
+        return saved;
+    }
+    
 }
