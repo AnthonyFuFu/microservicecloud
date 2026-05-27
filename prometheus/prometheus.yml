@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'provider'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['provider-member-8001:8001']
+        labels:
+          application: 'provider'
+
+  - job_name: 'consumer'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['consumer-9001:9001']
+        labels:
+          application: 'consumer'
+
+  - job_name: 'gateway'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['gateway-9527:9527']
+        labels:
+          application: 'gateway'

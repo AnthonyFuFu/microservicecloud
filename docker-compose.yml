@@ -1,0 +1,193 @@
+version: '3.8'
+
+services:
+
+  # ===== MySQL =====
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: "123456"
+      MYSQL_DATABASE: microservice_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ===== Eureka 7001 =====
+  eureka7001:
+    build: ./microservicecloud-eureka
+    container_name: eureka7001
+    ports:
+      - "7001:7001"
+    environment:
+      - SPRING_PROFILES_ACTIVE=eureka7001
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7001/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ===== Eureka 7002 =====
+  eureka7002:
+    build: ./microservicecloud-eureka
+    container_name: eureka7002
+    ports:
+      - "7002:7002"
+    environment:
+      - SPRING_PROFILES_ACTIVE=eureka7002
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7002/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ===== Config Server =====
+  config-server:
+    build: ./microservicecloud-config
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    depends_on:
+      eureka7001:
+        condition: service_healthy
+      eureka7002:
+        condition: service_healthy
+    environment:
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ===== Zipkin =====
+  zipkin:
+    image: openzipkin/zipkin
+    container_name: zipkin
+    ports:
+      - "9411:9411"
+    networks:
+      - microservice-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9411/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ===== Provider =====
+  provider:
+    build: ./microservicecloud-provider
+    container_name: provider-member-8001
+    ports:
+      - "8001:8001"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      zipkin:
+        condition: service_healthy
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/microservice_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Taipei&allowPublicKeyRetrieval=true
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservice-net
+
+  # ===== Consumer =====
+  consumer:
+    build: ./microservicecloud-consumer
+    container_name: consumer-9001
+    ports:
+      - "9001:9001"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      zipkin:
+        condition: service_healthy
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservice-net
+
+  # ===== Gateway =====
+  gateway:
+    build: ./microservicecloud-gateway
+    container_name: gateway-9527
+    ports:
+      - "9527:9527"
+    depends_on:
+      config-server:
+        condition: service_healthy
+      zipkin:
+        condition: service_healthy
+    environment:
+      - SPRING_CONFIG_IMPORT=optional:configserver:http://config-server:8888
+      - EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/
+      - MANAGEMENT_ZIPKIN_TRACING_ENDPOINT=http://zipkin:9411/api/v2/spans
+    networks:
+      - microservice-net
+
+  # ===== Prometheus =====
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    depends_on:
+      - provider
+      - consumer
+      - gateway
+    networks:
+      - microservice-net
+
+  # ===== Grafana =====
+  grafana:
+    image: grafana/grafana
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - microservice-net
+
+# ===== Network =====
+networks:
+  microservice-net:
+    driver: bridge
+
+# ===== Volumes =====
+volumes:
+  mysql-data:
+  prometheus-data:
+  grafana-data:
