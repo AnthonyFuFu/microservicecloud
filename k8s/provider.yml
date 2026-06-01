@@ -23,6 +23,10 @@ spec:
             - configMapRef:
                 name: microservice-config
           env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Deureka.client.service-url.defaultZone=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/"
+            - name: SERVER_PORT
+              value: "8001"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:mysql://mysql:3306/microservice_db?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Taipei&allowPublicKeyRetrieval=true"
             - name: SPRING_DATASOURCE_PASSWORD

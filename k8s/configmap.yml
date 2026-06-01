@@ -4,7 +4,7 @@ metadata:
   name: microservice-config
   namespace: microservice
 data:
-  EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: "http://eureka-0.eureka-headless.microservice.svc.cluster.local:7001/eureka/,http://eureka-1.eureka-headless.microservice.svc.cluster.local:7002/eureka/"
+  EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: "http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/"
   SPRING_CONFIG_IMPORT: "optional:configserver:http://config-server:8888"
   MANAGEMENT_ZIPKIN_TRACING_ENDPOINT: "http://zipkin:9411/api/v2/spans"
   MANAGEMENT_TRACING_SAMPLING_PROBABILITY: "1.0"

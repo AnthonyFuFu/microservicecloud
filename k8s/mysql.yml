@@ -5,6 +5,7 @@ metadata:
   name: mysql-pvc
   namespace: microservice
 spec:
+  storageClassName: local-path
   accessModes:
     - ReadWriteOnce
   resources:
@@ -20,6 +21,8 @@ metadata:
   namespace: microservice
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mysql

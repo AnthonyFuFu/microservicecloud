@@ -44,7 +44,7 @@ services:
 
   # ===== Eureka 7001 =====
   eureka7001:
-    build: ./microservicecloud-eureka
+    build: ./eureka
     container_name: eureka7001
     ports:
       - "7001:7001"
@@ -61,7 +61,7 @@ services:
 
   # ===== Eureka 7002 =====
   eureka7002:
-    build: ./microservicecloud-eureka
+    build: ./eureka
     container_name: eureka7002
     ports:
       - "7002:7002"
@@ -78,7 +78,7 @@ services:
 
   # ===== Config Server =====
   config-server:
-    build: ./microservicecloud-config
+    build: ./config
     container_name: config-server
     ports:
       - "8888:8888"
@@ -115,7 +115,7 @@ services:
 
   # ===== Provider =====
   provider:
-    build: ./microservicecloud-provider
+    build: ./provider
     container_name: provider-member-8001
     ports:
       - "8001:8001"
@@ -139,7 +139,7 @@ services:
 
   # ===== Consumer =====
   consumer:
-    build: ./microservicecloud-consumer
+    build: ./consumer
     container_name: consumer-9001
     ports:
       - "9001:9001"
@@ -160,7 +160,7 @@ services:
 
   # ===== Gateway =====
   gateway:
-    build: ./microservicecloud-gateway
+    build: ./gateway
     container_name: gateway-9527
     ports:
       - "9527:9527"

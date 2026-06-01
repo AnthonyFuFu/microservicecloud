@@ -1,57 +1,51 @@
-# Headless Service（讓每個 Pod 有固定 DNS）
+# ===== Eureka 7001 Service =====
+# 服務名稱 eureka7001 對應 Spring profile 中的 eureka.instance.hostname=eureka7001
 apiVersion: v1
 kind: Service
 metadata:
-  name: eureka-headless
+  name: eureka7001
   namespace: microservice
 spec:
-  clusterIP: None
   selector:
-    app: eureka
+    app: eureka-7001
   ports:
     - port: 7001
       targetPort: 7001
-      name: eureka7001
-    - port: 7002
-      targetPort: 7002
-      name: eureka7002
-
----
-# 對外存取用的 Service
-apiVersion: v1
-kind: Service
-metadata:
-  name: eureka
-  namespace: microservice
-spec:
-  selector:
-    app: eureka
-  ports:
-    - name: eureka7001
-      port: 7001
-      targetPort: 7001
-    - name: eureka7002
-      port: 7002
-      targetPort: 7002
+      nodePort: 30701
   type: NodePort
 
 ---
-# StatefulSet
-apiVersion: apps/v1
-kind: StatefulSet
+# ===== Eureka 7002 Service =====
+apiVersion: v1
+kind: Service
 metadata:
-  name: eureka
+  name: eureka7002
   namespace: microservice
 spec:
-  serviceName: eureka-headless
-  replicas: 2
+  selector:
+    app: eureka-7002
+  ports:
+    - port: 7002
+      targetPort: 7002
+      nodePort: 30702
+  type: NodePort
+
+---
+# ===== Eureka 7001 Deployment =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eureka-7001
+  namespace: microservice
+spec:
+  replicas: 1
   selector:
     matchLabels:
-      app: eureka
+      app: eureka-7001
   template:
     metadata:
       labels:
-        app: eureka
+        app: eureka-7001
     spec:
       containers:
         - name: eureka
@@ -59,25 +53,66 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 7001
-            - containerPort: 7002
           env:
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            # eureka-0 用 eureka7001 profile，eureka-1 用 eureka7002 profile
             - name: SPRING_PROFILES_ACTIVE
               value: "eureka7001"
-            - name: EUREKA_INSTANCE_HOSTNAME
-              value: "$(POD_NAME).eureka-headless.microservice.svc.cluster.local"
+            # 指向 eureka7002 Service，讓兩個 Eureka 互相註冊
             - name: EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE
-              valueFrom:
-                configMapKeyRef:
-                  name: microservice-config
-                  key: EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE
+              value: "http://eureka7002:7002/eureka/"
           readinessProbe:
             httpGet:
               path: /actuator/health
               port: 7001
             initialDelaySeconds: 30
             periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+
+---
+# ===== Eureka 7002 Deployment =====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eureka-7002
+  namespace: microservice
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: eureka-7002
+  template:
+    metadata:
+      labels:
+        app: eureka-7002
+    spec:
+      containers:
+        - name: eureka
+          image: microservicecloud-eureka:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 7002
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "eureka7002"
+            - name: EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE
+              value: "http://eureka7001:7001/eureka/"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 7002
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "200m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"

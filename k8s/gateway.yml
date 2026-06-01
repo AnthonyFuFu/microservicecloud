@@ -22,6 +22,11 @@ spec:
           envFrom:
             - configMapRef:
                 name: microservice-config
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Deureka.client.service-url.defaultZone=http://eureka7001:7001/eureka/,http://eureka7002:7002/eureka/"
+            - name: SERVER_PORT
+              value: "9527"
           readinessProbe:
             httpGet:
               path: /actuator/health
